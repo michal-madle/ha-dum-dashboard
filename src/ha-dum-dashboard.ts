@@ -19,11 +19,25 @@ import { normalizeConfig } from "./config";
 import { cardLanguage, getI18n } from "./i18n";
 import type { I18n } from "./i18n";
 import { styles } from "./styles";
-import type { Device, HassEntity, HomeAssistant, Named, Preset, Settings } from "./types";
+import type { Battery, Device, HassEntity, HomeAssistant, Named, Preset, Settings } from "./types";
 import { logRows, logTime, shortNames } from "./log";
 import type { LogEntry, LogItem, LogRow } from "./log";
 
 type HealthPart = "batteries" | "connections" | "system" | "updates";
+
+type BatteryWord = "normal" | "low" | "critical";
+
+/** A battery as its entity says it: a level in %, or a word (Tado: Normal, Low, Critical; CURRENT_SPEC.md, Zdraví).
+ * Anything else, missing or unavailable is no reading, never an alarm. */
+function batteryReading(hass: HomeAssistant | undefined, entity: string | undefined): { level?: number; word?: BatteryWord } {
+  const level = readNumber(hass, entity);
+  if (level !== undefined) return { level };
+  const word = readText(hass, entity)?.toLowerCase();
+  return word === "normal" || word === "low" || word === "critical" ? { word } : {};
+}
+
+/** Low in the word of the device (Low, Critical). */
+const weakWord = (word: BatteryWord | undefined): boolean => word === "low" || word === "critical";
 
 const SEEN_KEY = "dum-dashboard.log-seen";
 
@@ -201,13 +215,27 @@ export class HaDumDashboard extends LitElement {
 
   /* ---------- Zdraví ---------- */
 
+  /** A battery of the queue is low: its binary_sensor is on, or its sensor says Low or Critical. */
+  private batteryWeak(battery: Battery): boolean {
+    return battery.low.startsWith("binary_sensor.") ? readText(this.hass, battery.low) === "on" : weakWord(batteryReading(this.hass, battery.low).word);
+  }
+
+  /** „45 %“ or the word of the device („slabá“); undefined without a reading. */
+  private batteryValue({ level, word }: { level?: number; word?: BatteryWord }, i18n: I18n): string | undefined {
+    return level !== undefined ? i18n.percent(Math.round(level)) : word !== undefined ? i18n.t.batteryWord[word] : undefined;
+  }
+
   /** The state of each part of Zdraví: what needs attention first, then one summary line per part. */
   private healthState(config: Settings, i18n: I18n) {
     const t = i18n.t;
     const h = config.health;
+    // Weakest first: without a reading, then Critical, Low and the levels from the lowest; Normal last.
+    const rank = ({ level, word }: { level?: number; word?: BatteryWord }) =>
+      level ?? (word === "critical" ? -0.5 : word === "low" ? -0.25 : word === "normal" ? 1000 : -1);
     const batteries = h.batteries
-      .map((item) => ({ item, level: readNumber(this.hass, item.entity) }))
-      .sort((a, b) => (a.level ?? -1) - (b.level ?? -1));
+      .map((item) => ({ item, ...batteryReading(this.hass, item.entity) }))
+      .map((battery) => ({ ...battery, weak: battery.level !== undefined ? battery.level < h.batteryLow : weakWord(battery.word) }))
+      .sort((a, b) => rank(a) - rank(b));
     const connections = h.connections.map((item) => ({ item, state: readText(this.hass, item.entity) }));
     const system = h.system.map((item) => {
       const entity = entityState(this.hass, item.entity);
@@ -231,8 +259,8 @@ export class HaDumDashboard extends LitElement {
     const attention = [
       // A weak battery the queue „Potřebuje tebe“ already shows is not said twice (uživatel 14. 11. 2026: „Q224 A“).
       ...batteries
-        .filter(({ item, level }) => level !== undefined && level < h.batteryLow && !config.batteries.some((queued) => queued.level === item.entity && readText(this.hass, queued.low) === "on"))
-        .map(({ item, level }) => ({ entity: item.entity, name: this.name(item.name), detail: t.battery(i18n.percent(Math.round(level!))) })),
+        .filter(({ item, weak }) => weak && !config.batteries.some((queued) => (queued.level === item.entity || queued.low === item.entity) && this.batteryWeak(queued)))
+        .map((battery) => ({ entity: battery.item.entity, name: this.name(battery.item.name), detail: t.battery(this.batteryValue(battery, i18n)) })),
       ...connections.filter(({ state }) => state !== "on").map(({ item }) => ({ entity: item.entity, name: this.name(item.name), detail: t.healthOffline })),
       ...system.filter(({ problem }) => problem).map(({ item, value }) => ({ entity: item.entity, name: this.name(item.name), detail: value })),
     ].filter((item) => !snoozed.has(`health:${item.entity}`));
@@ -244,7 +272,7 @@ export class HaDumDashboard extends LitElement {
     if (!h.batteries.length && !h.connections.length && !h.system.length && !h.updates) return nothing;
     const t = i18n.t;
     const state = this.healthState(config, i18n);
-    const lowest = state.batteries.find(({ level }) => level !== undefined);
+    const lowest = state.batteries.find(({ level, word }) => level !== undefined || word !== undefined);
     const offline = state.connections.filter(({ state: value }) => value !== "on").length;
     const problems = state.system.filter(({ problem }) => problem).length;
     // Orange only for what is not snoozed.
@@ -264,7 +292,7 @@ export class HaDumDashboard extends LitElement {
         )}
         ${h.batteries.length
           ? lowest
-            ? row("batteries", t.healthBatteries, t.healthLowest(`${this.name(lowest.item.name)} ${i18n.percent(Math.round(lowest.level!))}`), lowest.level! < h.batteryLow)
+            ? row("batteries", t.healthBatteries, t.healthLowest(`${this.name(lowest.item.name)} ${this.batteryValue(lowest, i18n)}`), lowest.weak)
             : row("batteries", t.healthBatteries, t.unavailable, true)
           : nothing}
         ${h.connections.length ? row("connections", t.healthConnections, offline ? t.healthOfflineCount(offline) : t.healthAllOnline, open(h.connections)) : nothing}
@@ -285,7 +313,10 @@ export class HaDumDashboard extends LitElement {
     const body = (): unknown => {
       if (!state || !part) return nothing;
       if (part === "batteries")
-        return state.batteries.map(({ item, level }) => line(this.name(item.name), level === undefined ? t.unavailable : i18n.percent(Math.round(level)), level !== undefined && level < config.health.batteryLow));
+        return state.batteries.map((battery) => {
+          const value = this.batteryValue(battery, i18n);
+          return line(this.name(battery.item.name), value ? value.charAt(0).toLocaleUpperCase(i18n.language) + value.slice(1) : t.unavailable, battery.weak);
+        });
       if (part === "connections") return state.connections.map(({ item, state: value }) => line(this.name(item.name), value === "on" ? t.healthOnline : t.healthOffline, value !== "on"));
       if (part === "system") return state.system.map(({ item, value, problem }) => line(this.name(item.name), value, problem));
       return state.updates.length ? state.updates.map((item) => line(item.name, item.version, false, item.id)) : html`<p class="log-empty">${t.healthUpToDate}</p>`;
@@ -611,7 +642,7 @@ export class HaDumDashboard extends LitElement {
     const t = i18n.t;
     const failed = this.failed(config);
     const snoozed = this.snoozed(config);
-    const low = config.batteries.filter((battery) => readText(this.hass, battery.low) === "on" && !snoozed.has(`battery:${battery.low}`));
+    const low = config.batteries.filter((battery) => this.batteryWeak(battery) && !snoozed.has(`battery:${battery.low}`));
     const dirty = this.dirtyFilters(config).filter(({ filter }) => !snoozed.has(`filter:${filter.hours}`));
     // Laundry cannot wait a week: only „Hotovo“, no „Odložit“ (uživatel 13. 11. 2026).
     const waiting = config.laundry.filter((item) => readText(this.hass, item.entity) === "on");
@@ -666,9 +697,11 @@ export class HaDumDashboard extends LitElement {
         </div>`;
       }),
       ...low.map((battery) => {
-        const level = readNumber(this.hass, battery.level);
+        // The level in %; without it the word of the device (Tado: „Baterie slabá“), else „Slabá baterie“.
+        const reading = batteryReading(this.hass, battery.level);
+        const value = this.batteryValue(reading.level !== undefined ? reading : batteryReading(this.hass, battery.low), i18n);
         const type = readText(this.hass, battery.type);
-        const detail = joined([t.battery(level === undefined ? undefined : i18n.percent(Math.round(level))), type].filter(Boolean));
+        const detail = joined([t.battery(value), type].filter(Boolean));
         return html`<div class="row" data-row="battery">
           <span class="mark">${ICON_BATTERY}</span>
           <span class="main">${this.name(battery.name)}<small>${detail}</small></span>

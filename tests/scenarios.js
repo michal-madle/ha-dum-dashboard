@@ -21,7 +21,8 @@ const ac = (state, attributes) => entity(state, { ...AC, preset_mode: "none", ..
 
 const states = { "input_select.house_mode": entity("Zima") };
 for (const battery of config.batteries) {
-  states[battery.low] = entity("off");
+  // A battery that says its state in a word (Tado: Normal, Low, Critical) is fine with Normal.
+  states[battery.low] = entity(battery.low.startsWith("sensor.") ? "Normal" : "off");
   states[battery.level] = entity("78");
   states[battery.type] = entity("CR2032");
 }
@@ -56,7 +57,7 @@ states["camera.roborock_patro_mapa"] = entity("idle", {
   entity_picture: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220"><rect width="320" height="220" fill="#2c2c2e"/><path d="M30 30h160v80h100v90H30z" fill="#3a6ea5"/><circle cx="120" cy="150" r="8" fill="#fff"/></svg>'),
 });
 if (config.health) {
-  config.health.batteries.forEach((item, index) => (states[item.entity] = entity(String([90, 15, 64, 77, 100, 55, 81][index] ?? 80))));
+  config.health.batteries.forEach((item, index) => (states[item.entity] = entity(item.entity.includes("_tado_ce_") ? "Normal" : String([90, 15, 64, 77, 100, 55, 81][index] ?? 80))));
   for (const item of config.health.connections) states[item.entity] = entity("on");
   for (const item of config.health.system) states[item.entity] = entity(item.entity.startsWith("binary_sensor.") ? "off" : item.entity.endsWith("_used") ? "63" : item.entity.endsWith("temperature") ? "41" : "normal");
   states["update.madlovi_dsm_update"] = entity("on", { friendly_name: "madlovi Aktualizace DSM", latest_version: "7.2.2" });

@@ -8,6 +8,7 @@ export const cs = {
   snoozeFor: { day: "O den", weekend: "Na víkend", week: "O týden", month: "O měsíc" },
   done: "Hotovo",
   battery: (level: string | undefined) => (level ? `Baterie ${level}` : "Slabá baterie"),
+  batteryWord: { normal: "v pořádku", low: "slabá", critical: "kritická" },
   filter: (hours: string, threshold: string) => `Vyčistit filtr · ${hours} z ${threshold}`,
   laundry: (since: string) => (since ? `Prádlo čeká · od ${since}` : "Prádlo čeká"),
   /** A leak sensor reports water (the first row of „Potřebuje tebe“): "Únik vody · od 14:32". */

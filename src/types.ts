@@ -18,7 +18,8 @@ export interface Device extends Named {
 
 export interface Battery {
   name: LocalizedText;
-  /** binary_sensor: on = the battery is low. */
+  /** binary_sensor: on = the battery is low; or a sensor that says the state of the battery in a word (Tado: Normal, Low,
+   * Critical), low when Low or Critical. */
   low: string;
   /** sensor with the level in %. */
   level?: string;

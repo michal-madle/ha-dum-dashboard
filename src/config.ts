@@ -40,6 +40,13 @@ function named(value: unknown, where: string, domains: string[]): Named[] {
   });
 }
 
+/** What says the battery is low: a binary_sensor (on = low) or a sensor with the state in a word (Tado: Normal, Low, Critical). */
+function batteryLow(value: unknown, where: string): string {
+  const entity = entityId(value, where, { example: "binary_sensor.example_battery" }) ?? fail(`${where} is missing.`);
+  if (!["binary_sensor", "sensor"].includes(entity.split(".")[0])) fail(`${where} must be a binary_sensor or a sensor, not ${entity}.`);
+  return entity;
+}
+
 function normalize(raw: unknown): Settings {
   if (!isRecord(raw)) fail("the configuration must be a mapping of keys.");
   const covers = section(raw.covers, "covers");
@@ -82,7 +89,7 @@ function normalize(raw: unknown): Settings {
     checkKeys(item, ["name", "low", "level", "type"], at);
     return {
       name: localizedText(item.name, `${at}.name`) ?? fail(`${at}.name is missing.`),
-      low: entityId(item.low, `${at}.low`, { domain: "binary_sensor" }) ?? fail(`${at}.low is missing.`),
+      low: batteryLow(item.low, `${at}.low`),
       level: entityId(item.level, `${at}.level`, { domain: "sensor" }),
       type: entityId(item.type, `${at}.type`, { domain: "sensor" }),
     };

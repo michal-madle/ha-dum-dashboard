@@ -45,6 +45,18 @@ batteries:
     low: binary_sensor.technicka_mistnost_pracka_unik_vody_baterie
     level: sensor.technicka_mistnost_pracka_unik_vody_baterie
     type: sensor.technicka_mistnost_pracka_unik_vody_typ_baterie
+  - name: Tado Obývák termostat
+    low: sensor.obyvak_tado_ce_obyvak_battery_ru01   # nebo sensor se slovem (Tado: Normal, Low, Critical): slabá při Low a Critical
+  - name: Tado Ložnice
+    low: sensor.loznice_tado_ce_loznice_battery
+  - name: Tado Pracovna
+    low: sensor.pracovna_tado_ce_pracovna_battery
+  - name: Tado Maxík
+    low: sensor.maxik_tado_ce_maxik_battery
+  - name: Tado Mikuláš
+    low: sensor.mikulas_tado_ce_mikulas_battery
+  - name: Tado Obývák hlavice
+    low: sensor.obyvak_tado_ce_obyvak_battery_va01
 filters:                            # filtr klimatizace: hodiny od čištění proti prahu klimatizace; Hotovo je vynuluje
   - name: Klimatizace Ložnice
     hours: input_number.loznice_ac_loznice_filtr_hodiny
@@ -227,7 +239,7 @@ devices:                            # další oddíly dlaždic, každý druh vla
         entity: vacuum.roborock_s5_ea9e_robot_cleaner
       - name: Přízemí
         entity: vacuum.technicka_mistnost_roborock_prizemi_robot_cleaner
-health:                             # Zdraví: baterie čidel (%), připojení (on = připojeno), systém (hodnota s volitelnou mezí max, stav svazku jiný než normal, nebo binary_sensor: on = problém), aktualizace
+health:                             # Zdraví: baterie čidel (% nebo slovo Normal, Low, Critical jako Tado), připojení (on = připojeno), systém (hodnota s volitelnou mezí max, stav svazku jiný než normal, nebo binary_sensor: on = problém), aktualizace
   battery_low: 20                   # pod touto hodnotou (%) je baterie ve „Vyžaduje pozornost“
   batteries:
     - name: Okno Ložnice
@@ -248,6 +260,18 @@ health:                             # Zdraví: baterie čidel (%), připojení (
       entity: sensor.kuchyne_mycka_unik_vody_baterie
     - name: Únik vody Pračka
       entity: sensor.technicka_mistnost_pracka_unik_vody_baterie
+    - name: Tado Obývák termostat
+      entity: sensor.obyvak_tado_ce_obyvak_battery_ru01
+    - name: Tado Ložnice
+      entity: sensor.loznice_tado_ce_loznice_battery
+    - name: Tado Pracovna
+      entity: sensor.pracovna_tado_ce_pracovna_battery
+    - name: Tado Maxík
+      entity: sensor.maxik_tado_ce_maxik_battery
+    - name: Tado Mikuláš
+      entity: sensor.mikulas_tado_ce_mikulas_battery
+    - name: Tado Obývák hlavice
+      entity: sensor.obyvak_tado_ce_obyvak_battery_va01
   connections:
     - name: Tado bridge
       entity: binary_sensor.tado_ce_internet_bridge_connection
@@ -259,8 +283,10 @@ health:                             # Zdraví: baterie čidel (%), připojení (
       entity: binary_sensor.maxik_tado_ce_maxik_connection
     - name: Tado Mikuláš
       entity: binary_sensor.mikulas_tado_ce_mikulas_connection
-    - name: Tado Obývák
+    - name: Tado Obývák termostat
       entity: binary_sensor.obyvak_tado_ce_obyvak_connection_ru01
+    - name: Tado Obývák hlavice
+      entity: binary_sensor.obyvak_tado_ce_obyvak_connection_va01
   system:
     - name: NAS svazek
       entity: sensor.madlovi_volume_1_status

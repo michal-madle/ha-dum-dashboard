@@ -578,7 +578,9 @@ test.describe("ovládání", () => {
     await health.locator('[data-health="batteries"]').click();
     const rows = page.locator('[data-part="health-detail"] .health-row');
     await expect(rows.first()).toContainText("Okno Ložnice");
-    await expect(rows).toHaveCount(9);
+    await expect(rows).toHaveCount(15);
+    // Tado hlásí baterii slovem: v pořádku je poslední.
+    await expect(rows.last()).toContainText(/V pořádku/);
     await page.locator("dd-sheet .close").last().click();
     // Odpojené čidlo a vadný disk jdou nahoru.
     await update(page, { "binary_sensor.maxik_tado_ce_maxik_connection": { state: "off" }, "binary_sensor.madlovi_drive_2_exceeded_max_bad_sectors": { state: "on" }, "sensor.madlovi_volume_1_volume_used": { state: "91" } });
@@ -600,6 +602,32 @@ test.describe("ovládání", () => {
     await health.locator('[data-health="updates"]').click();
     await page.locator('[data-part="health-detail"] .health-row').first().click();
     expect((await calls(page)).at(-1)).toEqual({ moreInfo: "update.madlovi_dsm_update" });
+  });
+
+  test("baterie Tado slovem: Low a Critical jsou ve frontě („Baterie slabá“) a nejslabší ve Zdraví; Normal a neznámé nejsou slabé", async ({ page }) => {
+    await open(page);
+    const queue = page.locator('[data-part="queue"] [data-row="battery"]');
+    await expect(queue).toHaveCount(1);
+    await update(page, { "sensor.obyvak_tado_ce_obyvak_battery_ru01": { state: "Low" }, "sensor.maxik_tado_ce_maxik_battery": { state: "unknown" } });
+    await expect(queue).toHaveCount(2);
+    const ru = queue.filter({ hasText: "Tado Obývák termostat" });
+    expect(await joinedLines(ru.locator("small"))).toEqual(["Baterie slabá"]);
+    await ru.getByRole("button", { name: "Odložit" }).click();
+    await page.getByRole("menuitem").first().click();
+    expect((await calls(page)).at(-1)?.data?.klic).toBe("battery:sensor.obyvak_tado_ce_obyvak_battery_ru01");
+    const health = page.locator('[data-part="health"]');
+    // Ve frontě už je, ve „Vyžaduje pozornost“ znovu ne („Q224 A“).
+    await expect(health.locator('[data-row="attention"]').filter({ hasText: "Tado Obývák termostat" })).toHaveCount(0);
+    await expect(health.locator('[data-health="batteries"]')).toContainText("Nejslabší Tado Obývák termostat slabá");
+    await update(page, { "sensor.obyvak_tado_ce_obyvak_battery_va01": { state: "Critical" } });
+    await expect(queue.filter({ hasText: "Tado Obývák hlavice" }).locator("small")).toHaveText("Baterie kritická");
+    await expect(health.locator('[data-health="batteries"]')).toContainText("Nejslabší Tado Obývák hlavice kritická");
+    await health.locator('[data-health="batteries"]').click();
+    const rows = page.locator('[data-part="health-detail"] .health-row');
+    // Bez hodnoty nahoře jako dosud, pak Kritická a Slabá před procenty.
+    await expect(rows.nth(0)).toContainText(/Tado Maxík\s*Nedostupné/);
+    await expect(rows.nth(1)).toContainText(/Tado Obývák hlavice\s*Kritická/);
+    await expect(rows.nth(2)).toContainText(/Tado Obývák termostat\s*Slabá/);
   });
 
   test("chyba volání Home Assistantu je vidět v kartě", async ({ page }) => {

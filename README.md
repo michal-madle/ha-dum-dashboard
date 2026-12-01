@@ -44,7 +44,7 @@ Karta je třetí vedle [Klima Dashboard](https://github.com/michal-madle/ha-klim
 | `language` | `auto` (podle Home Assistantu), `cs`, `en`, `sv` |
 | `failed_actions`, `clear_failed_script` | senzor nesplněných akcí automatik (atribut `polozky`) a skript, který jednu položku smaže |
 | `snoozed`, `snooze_script` | senzor odložených věcí a skript „odložit“ (pole `klic` a `do`); bez nich tlačítko „Odložit“ není |
-| `batteries` | čidla s baterií: `low` (binary_sensor, `on` = slabá), volitelně `level` a `type` |
+| `batteries` | čidla s baterií: `low` (binary_sensor, `on` = slabá; nebo sensor, který stav baterie hlásí slovem jako Tado: `Normal`, `Low`, `Critical`, slabá při `Low` a `Critical`), volitelně `level` a `type` |
 | `filters` | filtry klimatizací: `hours` (input_number, hodiny od čištění) a `threshold` (práh v hodinách) |
 | `laundry` | prádlo čeká: `entity` (input_boolean, `on` = čeká); „Hotovo“ ho vypne |
 | `leaks` | čidla úniku vody: `entity` (binary_sensor, `on` = voda); únik je první řádek „Potřebuje tebe“, dokud trvá |
@@ -55,7 +55,7 @@ Karta je třetí vedle [Klima Dashboard](https://github.com/michal-madle/ha-klim
 | `heating`, `cooling` | místnosti; `heating.resume` je tlačítko „Zpět na plán“ |
 | `send_delay_seconds` | za kolik sekund po poslední změně popup Topení / Klimatizace změnu odešle (výchozí 2; při zavření hned) |
 | `devices` | další oddíly dlaždic: `name` oddílu a `entities` (light, switch, fan, input_boolean, vacuum); u světla volitelně `startup_brightness` (input_number s jasem po zapnutí, 0 = neměnit; jas nastaví automatizace Home Assistantu), u vysavače `map` (kamera nebo obrázek s mapou) |
-| `health` | `battery_low` (výchozí 20 %), `batteries` (senzory v %), `connections` (`on` = připojeno), `system` (hodnota s volitelnou mezí `max`, stav svazku jiný než `normal` nebo binary_sensor `on` je problém), `updates: true` (čekající aktualizace celého Home Assistantu) |
+| `health` | `battery_low` (výchozí 20 %), `batteries` (senzory v % nebo se slovem `Normal`, `Low`, `Critical` jako Tado; `Low` a `Critical` jsou slabé), `connections` (`on` = připojeno), `system` (hodnota s volitelnou mezí `max`, stav svazku jiný než `normal` nebo binary_sensor `on` je problém), `updates: true` (čekající aktualizace celého Home Assistantu) |
 | `house_mode_entity`, `house_modes.summer` | v létě je Klimatizace nad Topením |
 | `guard` | časy chráněného gesta (podržení, dvojité klepnutí, nápověda) |
 
